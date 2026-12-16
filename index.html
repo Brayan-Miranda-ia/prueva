@@ -150,13 +150,20 @@
 
                 const predicciones = await modelo.detect(imagen);
 
-                canvas.width = imagen.naturalWidth;
-                canvas.height = imagen.naturalHeight;
+              // Mantener las dimensiones originales de la fotografía
+canvas.width = imagen.naturalWidth;
+canvas.height = imagen.naturalHeight;
 
-                contexto.drawImage(
-                    imagen, 0, 0,
-                    canvas.width, canvas.height
-                );
+// Dibujar la fotografía como fondo
+contexto.clearRect(0, 0, canvas.width, canvas.height);
+
+contexto.drawImage(
+    imagen,
+    0,
+    0,
+    canvas.width,
+    canvas.height
+);
 
                 if (predicciones.length === 0) {
 
