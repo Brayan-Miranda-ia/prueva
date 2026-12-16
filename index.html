@@ -4,21 +4,226 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Prueba de cámara</title>
+    <title>Detección SST - Detrás del Casco</title>
 </head>
+
 <body>
 
-    <h1>Detrás del Casco - SST Vision AI</h1>
+    <h1>DETRÁS DEL CASCO</h1>
+    <h2>SST VISION AI</h2>
 
-    <h2>Prueba de cámara del trabajador</h2>
+    <h3>Detección inteligente de objetos</h3>
 
-    <p>Selecciona la cámara para tomar una fotografía:</p>
+    <p>
+        Toma una fotografía del área de trabajo
+        para iniciar el análisis.
+    </p>
 
     <input
         type="file"
+        id="archivo"
         accept="image/*"
         capture="environment"
     >
 
+    <br><br>
+
+    <img
+        id="imagen"
+        alt="Fotografía seleccionada"
+        hidden
+        width="320"
+    >
+
+    <br><br>
+
+    <button id="analizar" disabled>
+        Analizar fotografía
+    </button>
+
+    <h3>Resultado del análisis</h3>
+
+    <p id="estado">Esperando fotografía.</p>
+
+    <canvas id="resultado"></canvas>
+
+    <ul id="detecciones"></ul>
+
+    <!-- Librerías de inteligencia artificial -->
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js"></script>
+
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js"></script>
+
+    <script>
+
+        const archivo = document.getElementById("archivo");
+        const imagen = document.getElementById("imagen");
+        const boton = document.getElementById("analizar");
+        const estado = document.getElementById("estado");
+        const canvas = document.getElementById("resultado");
+        const contexto = canvas.getContext("2d");
+        const lista = document.getElementById("detecciones");
+
+        let modelo = null;
+
+        // Cargar modelo de inteligencia artificial
+        async function cargarModelo() {
+
+            estado.textContent =
+                "Cargando modelo de inteligencia artificial...";
+
+            try {
+
+                await tf.ready();
+
+                modelo = await cocoSsd.load();
+
+                estado.textContent =
+                    "Modelo cargado. Puedes seleccionar una fotografía.";
+
+            } catch (error) {
+
+                estado.textContent =
+                    "Error al cargar el modelo. Revisa tu conexión.";
+
+                console.error(error);
+            }
+        }
+
+        // Seleccionar fotografía desde el celular
+        archivo.addEventListener("change", function(evento) {
+
+            const foto = evento.target.files[0];
+
+            if (!foto) return;
+
+            if (!foto.type.startsWith("image/")) {
+                estado.textContent = "Selecciona una imagen válida.";
+                return;
+            }
+
+            const direccion = URL.createObjectURL(foto);
+
+            imagen.onload = function() {
+
+                boton.disabled = false;
+
+                estado.textContent =
+                    "Fotografía cargada correctamente.";
+
+                canvas.width = imagen.naturalWidth;
+                canvas.height = imagen.naturalHeight;
+
+                contexto.clearRect(
+                    0, 0, canvas.width, canvas.height
+                );
+
+                lista.innerHTML = "";
+
+                URL.revokeObjectURL(direccion);
+            };
+
+            imagen.src = direccion;
+            imagen.hidden = false;
+
+        });
+
+        // Analizar fotografía
+        boton.addEventListener("click", async function() {
+
+            if (!modelo) {
+                estado.textContent =
+                    "El modelo todavía está cargando.";
+                return;
+            }
+
+            if (!imagen.src || !imagen.naturalWidth) return;
+
+            boton.disabled = true;
+
+            estado.textContent =
+                "Analizando fotografía...";
+
+            lista.innerHTML = "";
+
+            try {
+
+                const predicciones = await modelo.detect(imagen);
+
+                canvas.width = imagen.naturalWidth;
+                canvas.height = imagen.naturalHeight;
+
+                contexto.drawImage(
+                    imagen, 0, 0,
+                    canvas.width, canvas.height
+                );
+
+                if (predicciones.length === 0) {
+
+                    estado.textContent =
+                        "No se identificaron objetos reconocibles.";
+
+                } else {
+
+                    estado.textContent =
+                        "Análisis terminado. Objetos identificados: " +
+                        predicciones.length;
+
+                    predicciones.forEach(function(objeto) {
+
+                        const [x, y, ancho, alto] = objeto.bbox;
+
+                        // Dibujar recuadro
+                        contexto.strokeStyle = "red";
+                        contexto.lineWidth = 4;
+
+                        contexto.strokeRect(
+                            x, y, ancho, alto
+                        );
+
+                        // Nombre del objeto
+                        contexto.fillStyle = "red";
+                        contexto.font = "18px Arial";
+
+                        contexto.fillText(
+                            objeto.class,
+                            x,
+                            Math.max(20, y - 5)
+                        );
+
+                        // Mostrar resultados
+                        const elemento = document.createElement("li");
+
+                        elemento.textContent =
+                            objeto.class +
+                            " - Confianza: " +
+                            (objeto.score * 100).toFixed(1) +
+                            "%";
+
+                        lista.appendChild(elemento);
+
+                    });
+
+                }
+
+            } catch (error) {
+
+                estado.textContent =
+                    "No fue posible analizar la fotografía.";
+
+                console.error(error);
+
+            }
+
+            boton.disabled = false;
+
+        });
+
+        // Iniciar sistema
+        cargarModelo();
+
+    </script>
+
 </body>
 </html>
+
